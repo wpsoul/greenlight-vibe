@@ -1,108 +1,50 @@
-# Validate Frontend Scripts
+# Scripts on the front end
 
-Greenshift blocks use `customJs` and `customJsEnabled` attributes to attach scripts. On the frontend, script content is **not** read from post content — it is read from the `gspb_block_js` WordPress option (stored in `wp_options`). The editor saves scripts to this option automatically on post save. When you insert blocks programmatically, you must save the scripts yourself.
+The front end does not run `customJs` from the content of a page. It reads scripts from the site option `gspb_block_js`, by the `id` of the block. The editor fills that option when an administrator saves the page. Code that is saved another way needs its scripts delivered too.
 
-The option value is a flat associative array (JSON object) keyed by block `id`:
+| Way | When |
+| --- | --- |
+| Custom HTML block | Default for everything you save over REST or WP-CLI. `scripts/convert.js --export` does it |
+| Site option | The user wants to keep editing the script in the block's settings |
 
-```json
-{
-  "gsbp-abc1234": "console.log('hello');",
-  "gsbp-xyz5678": "import gsap from '...'; gsap.to('.el', {opacity:1});"
-}
-```
+## Custom HTML block
 
-## Option A: Save via WP-CLI (preferred)
-
-WP-CLI has direct access to the database with no authentication needed. Use `wp option` commands to read, merge, and update the `gspb_block_js` option.
-
-### Read current value
-
-```bash
-wp option get gspb_block_js --format=json
-```
-
-Returns the current JSON object, or empty if the option does not exist yet.
-
-### Merge and save
-
-Read the existing option, merge new scripts in, and write it back. Use `wp option update` with `--format=json`:
-
-```bash
-# Get existing value (empty object if not set)
-EXISTING=$(wp option get gspb_block_js --format=json 2>/dev/null || echo '{}')
-
-# Merge new scripts into existing — use node/jq/php to merge
-MERGED=$(node -e "
-  const existing = JSON.parse(process.argv[1] || '{}');
-  const newScripts = {
-    'gsbp-abc1234': 'console.log(\"hello\");',
-    'gsbp-xyz5678': 'document.querySelector(\".el\").classList.add(\"active\");'
-  };
-  const merged = { ...existing, ...newScripts };
-  process.stdout.write(JSON.stringify(merged));
-" "$EXISTING")
-
-# Save back
-wp option update gspb_block_js "$MERGED" --format=json
-```
-
-### Remove a script
-
-To remove a block's script, delete its key from the object and save:
-
-```bash
-EXISTING=$(wp option get gspb_block_js --format=json)
-UPDATED=$(node -e "
-  const obj = JSON.parse(process.argv[1]);
-  delete obj['gsbp-abc1234'];
-  process.stdout.write(JSON.stringify(obj));
-" "$EXISTING")
-wp option update gspb_block_js "$UPDATED" --format=json
-```
-
-## Option B: Save via REST API
-
-If WP-CLI is not available but you have authenticated REST access, use the `greenshift/v1/update-custom-js` endpoint. Requires `manage_options` capability.
-
-```bash
-curl -X POST "https://yoursite.com/wp-json/greenshift/v1/update-custom-js" \
-  -H "Content-Type: application/json" \
-  -H "X-WP-Nonce: YOUR_NONCE" \
-  -d '{"js":[{"gsbp-abc1234":"console.log(\"hello\");"}]}'
-```
-
-The payload `js` is an array of single-key objects `[{ blockId: scriptContent }, ...]`. The endpoint merges into the existing option. Empty values remove the key.
-
-## Option C: Fallback — use wp:html block
-
-If neither WP-CLI nor the REST endpoint is available, extract scripts from block attributes and place them in `<!-- wp:html -->` blocks. WordPress renders these as raw HTML, so `<script>` tags execute without the site option.
-
-Remove `customJs` and `customJsEnabled` from the original block attributes, then append at the end of the page:
+WordPress prints the block as it is, so the script runs without the option. Take `customJs` and `customJsEnabled` out of the original block, and add at the end of the content:
 
 ```html
-<!-- wp:html -->
-<script data-wp-block-html="js">
-console.log('hello');
-</script>
-<!-- /wp:html -->
-```
-
-For scripts with `import` statements, add `type="module"`:
-
-```html
-<!-- wp:html -->
+<!-- wp:html {"metadata":{"name":"Scripts"}} -->
 <script type="module" data-wp-block-html="js">
-import gsap from '/wp-content/plugins/greenshift-animation-and-page-builder-blocks/libs/motion/gsap.js';
-gsap.to('.el', {opacity: 1});
+import { animate } from "/wp-content/plugins/greenshift-animation-and-page-builder-blocks/libs/motion/motion.js";
+animate(".acme-hero__title", { opacity: [0, 1] }, { duration: 0.6 });
 </script>
 <!-- /wp:html -->
 ```
 
-## Validation checklist
+- `customJs` is JSON: parse it with a JSON parser to get the code, don't unescape it by hand.
+- `type="module"` only when the code has `import` statements.
+- Replace `{{PLUGIN_URL}}` with the address of the plugin: `/wp-content/plugins/greenshift-animation-and-page-builder-blocks`, or `/wp-content/plugins/gl-page-builder` for GreenLight.
+- Replace the names of `customJsControllers`, such as `{{SPEED}}`, with their values.
+- The account needs the right to save unfiltered HTML, otherwise WordPress removes the script.
 
-1. Walk all blocks (including nested) and collect those with `customJsEnabled: true`
-2. For each, note the `id` attribute — this is the key in `gspb_block_js`
-3. Try Option A (WP-CLI `wp option update`)
-4. If WP-CLI is not available, try Option B (REST endpoint)
-5. If neither works, fall back to Option C (wp:html blocks) and remove `customJs`/`customJsEnabled` from the original blocks
-6. `{{PLUGIN_URL}}` placeholders: for Options A and B (option-stored scripts) keep them as-is — PHP resolves them at render time. For Option C (`wp:html`) you **must** replace them with the real plugin URL `/wp-content/plugins/greenshift-animation-and-page-builder-blocks`, because raw `wp:html` output is not processed by PHP
+## Site option
+
+The block needs an `id`, `"customJsEnabled":true`, and the same script in the option under that `id`. Leave `{{PLUGIN_URL}}` in, PHP replaces it. A script with the word `import` runs as a module, others as ordinary scripts.
+
+Over REST (administrator only). The route adds to the option; an empty string removes a script:
+
+```bash
+curl -sf -u "LOGIN:APP_PASSWORD" -H "Content-Type: application/json" \
+    -d '{"js":[{"gsbp-abc1234":"console.log(\"hello\");"}]}' \
+    "https://example.com/wp-json/greenshift/v1/update-custom-js"
+```
+
+With WP-CLI. `patch` changes one entry and leaves the scripts of other blocks alone; the option has to exist (`wp option get gspb_block_js`), otherwise use the REST route:
+
+```bash
+wp option patch insert gspb_block_js gsbp-abc1234 < script.js
+wp option patch update gspb_block_js gsbp-abc1234 < script.js   # when the entry is there already
+```
+
+## Check
+
+Open the page, look for errors in the console, and test what the script does. Blocks have to be visible when it does not run, see Step 1 in [SKILL.md](../SKILL.md).

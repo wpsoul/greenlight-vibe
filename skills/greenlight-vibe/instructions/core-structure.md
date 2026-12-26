@@ -10,6 +10,22 @@ All Greenshift Element blocks follow this basic structure:
 <!-- /wp:greenshift-blocks/element -->
 ```
 
+### Block Identity
+
+Give every element block a unique `id` and the same value in `localId`: `gsbp-` followed by 7 hex characters. `scripts/convert.js` writes them; hand-written blocks need them too.
+
+-   A block without them gets both from the editor on load, one store update per block. On a large page those updates can run the browser tab out of memory.
+-   The editor replaces a repeated `id`, and on a Style Manager block that also clears the CSS of its local classes.
+-   The block's `save()` adds `localId` to the classes of a block with `styleAttributes`, so the stored markup needs that class too, or the block fails validation:
+
+```html
+<!-- wp:greenshift-blocks/element {"id":"gsbp-a1b2c3d","localId":"gsbp-a1b2c3d","textContent":"Styled","styleAttributes":{"color":["#123456"]}} -->
+<div class="gsbp-a1b2c3d">Styled</div>
+<!-- /wp:greenshift-blocks/element -->
+```
+
+The Style Manager block is the one exception when a page's CSS and scripts are left to an editor save: without `id` and `localId` the editor writes that block on load, and WordPress only saves a published page that has changed. A page whose CSS and scripts you deliver yourself (`_gspb_post_css`, `wp:html`) can give it an `id` like any other block.
+
 ### HTML Tag
 
 -   **`tag`**: Specifies the HTML tag for the element (e.g., `"h2"`, `"a"`, `"img"`, `"svg"`).
@@ -28,7 +44,8 @@ Determines how the block's content is handled:
 For blocks containing only text content.
 
 -   **Requires `textContent` parameter**: The text content must be duplicated in the `textContent` JSON parameter.
--   Allowed HTML within text: `<strong>`, `<em>`.
+-   Allowed HTML within text: inline tags such as `<strong>`, `<em>`, `<a>`, `<span>`, `<br>`. In the JSON they are escaped (`\u003cstrong\u003e`), and the text has to be the same as in the markup.
+-   A `<`, `>` or `&` that is text is written as `&lt;`, `&gt;`, `&amp;` in both places.
 -   **Example:**
 
 ```html
@@ -49,6 +66,16 @@ For blocks containing other blocks as children.
 <a><!-- wp:greenshift-blocks/element {"textContent":"Inner block text","tag":"span"} -->
 <span>Inner block text</span>
 <!-- /wp:greenshift-blocks/element --></a>
+<!-- /wp:greenshift-blocks/element -->
+```
+
+### `type: "html"` - Raw HTML
+
+For markup that should stay as it is: the wrapper is a block, its contents are not. The HTML is stored twice, escaped in `textContent` and as markup.
+
+```html
+<!-- wp:greenshift-blocks/element {"id":"gsbp-0465cc0","localId":"gsbp-0465cc0","textContent":"\u003chr /\u003e","tag":"span","type":"html"} -->
+<span><hr /></span>
 <!-- /wp:greenshift-blocks/element -->
 ```
 
@@ -85,5 +112,6 @@ Each property is an **array** representing responsive values:
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
+| `className` | String | Classes of the element, the same as in the markup |
 | `anchor` | String | Sets HTML `id` attribute |
 | `metadata` | Object | `{"name": "Block Name"}` for editor. Add it with relevant names for logical parts and sections |

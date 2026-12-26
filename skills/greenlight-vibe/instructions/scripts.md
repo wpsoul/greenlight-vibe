@@ -30,24 +30,32 @@ To add custom scripts to any Greenshift block, you need two parameters:
 
 1. **Scope your selectors** - Use the block's unique class (localId)
 2. **Use ES modules** - Import statements work
-3. **Check element existence** - Elements might not be in DOM yet
+3. **Check element existence** - The block can be missing on the page
 4. **Avoid global namespace pollution** - Use IIFEs or modules
 5. **Never depend on the script for visibility** - Scripts do **not** run in the WordPress block editor. Do not hide a block with base CSS (`opacity:0`, `visibility:hidden`, `display:none`) and then reveal it with a script — the block would stay invisible while editing. Prefer CSS animations for entrance effects. If you must animate from a hidden state with JS, set that hidden state **inside the script** (e.g. `el.style.opacity='0'`) right before animating, so the block is still visible when the script does not run.
 
+## Libraries
+
+Both plugins come with [Motion](https://motion.dev/docs) as ES modules. Import from them instead of a CDN:
+
+| File | Exports |
+| --- | --- |
+| `{{PLUGIN_URL}}/libs/motion/motion.js` | `animate`, `scroll`, `inView`, `hover`, `press`, `stagger`, `spring` and the rest of Motion |
+| `{{PLUGIN_URL}}/libs/motion/motionplus.js` | `splitText` |
+
+There is no GSAP module in the plugins. GSAP needs the GreenShift animation addon, or a script file that the user agrees to load.
+
 ## JSON Escaping
 
-When including JavaScript in JSON, escape:
-- Double quotes: `\"`
-- Newlines: `\n`
-- Backslashes: `\\`
+`scripts/convert.js` escapes scripts itself. By hand, escape the code the way Gutenberg does: `\\` for a backslash, `\n` for a new line, `\u0022` for `"`, `\u003c` and `\u003e` for `<` and `>`, `\u0026` for `&`, `\u002d\u002d` for `--`. A raw `-->` inside a script ends the block comment and breaks the page.
 
 ### Multi-line Script Example
 
-Set the hidden start state inside the script (not in CSS), then animate to visible. This way the block stays visible if the script does not run — for example in the editor, where scripts are not executed.
+Set the hidden start state inside the script (not in CSS), then animate to visible. This way the block stays visible if the script does not run, for example in the editor.
 
 ```json
 {
-  "customJs": "import gsap from \"{{PLUGIN_URL}}/libs/motion/gsap.js\";\n\nconst el = document.querySelector('.my-class');\nif (el) {\n  gsap.set(el, { opacity: 0 });\n  gsap.to(el, { opacity: 1, duration: 0.6 });\n}",
+  "customJs": "import { animate, inView } from \u0022{{PLUGIN_URL}}/libs/motion/motion.js\u0022;\n\ndocument.querySelectorAll('.acme-card').forEach((el) =\u003e {\n  el.style.opacity = '0';\n  inView(el, () =\u003e {\n    animate(el, { opacity: 1, y: [20, 0] }, { duration: 0.6 });\n  });\n});",
   "customJsEnabled": true
 }
 ```
@@ -70,17 +78,10 @@ Example
 
 ---
 
-## How Scripts Work on the Frontend
+## How Scripts Work on the Front End
 
-Scripts in `customJs` are **not** read from post content at render time. The PHP renderer reads them from the `gspb_block_js` WordPress option (`wp_options` table), keyed by the block's `id` attribute. The normal editor save flow writes to this option automatically. When inserting blocks programmatically, you must save scripts yourself.
+Scripts in `customJs` do not run from the content of the page. PHP reads them from the site option `gspb_block_js`, by the `id` of the block, and the editor fills that option when an administrator saves the page. When you save a page yourself, deliver the scripts too, see [validate-scripts.md](validate-scripts.md).
 
-For full details on saving scripts to the site option (via WP-CLI, REST API, or wp:html fallback), see `instructions/validate-scripts.md`.
-
----
-
-## Important Notes
-
-- Use native script support via `customJs` and `customJsEnabled` parameters
-- The `{{PLUGIN_URL}}` placeholder is automatically replaced with the correct plugin path
-- Always ensure `customJsEnabled` is set to `true` for scripts to run
-- On the frontend, the actual script content is loaded from the `gspb_block_js` site option, not from post content
+- `customJsEnabled` has to be `true`.
+- `{{PLUGIN_URL}}` becomes the address of the plugin.
+- A script with the word `import` in it runs as a module, others as ordinary scripts.

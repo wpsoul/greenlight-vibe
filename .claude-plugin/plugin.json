@@ -1,7 +1,7 @@
 {
   "name": "greenlight-vibe",
-  "version": "1.0.0",
-  "description": "Generate WordPress Gutenberg blocks using Greenshift/GreenLight. Convert HTML to WordPress blocks, add charts, tables, dynamic content connected to WordPress query loops.",
+  "version": "1.1.0",
+  "description": "Build, edit and publish WordPress pages with GreenShift/GreenLight blocks. Convert HTML to Gutenberg blocks and back, save pages and templates to a site, add charts, query loops and dynamic content.",
   "author": {
     "name": "WPsoul",
     "url": "https://x.com/mr_igor_sanz"

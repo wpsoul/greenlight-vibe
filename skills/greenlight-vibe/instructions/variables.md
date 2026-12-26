@@ -146,16 +146,24 @@ Always prefer CSS variables over hardcoded values for consistency and theme comp
 
 | Variable | Description |
 |----------|-------------|
-| `var(--wp--style--global--content-size, 1290px)` | **Preferred** - Main content width |
-| `var(--wp--style--global--wide-size, 1200px)` | Wide content width (use sparingly) |
+| `var(--wp--style--global--wide-size, 1200px)` | **Preferred** - Width of the content area in full width sections |
+| `var(--wp--style--global--content-size, 1290px)` | Width of running text in the theme, often much narrower |
 | `var(--wp--custom--spacing--side, min(3vw, 20px))` | Side padding |
 | `var(--wp--custom--spacing--top, 0px)` | Top padding |
 | `var(--wp--custom--spacing--bottom, 0px)` | Bottom padding |
 
-**IMPORTANT:** Use `content-size` (not `wide-size`) for content area widths:
+The section and content area from Step 1 of [SKILL.md](../SKILL.md) use `wide-size` and the side padding, like the Section block of the editor:
 ```json
-"width": ["var(--wp--style--global--content-size, 1290px)"]
+"width": ["var(--wp--style--global--wide-size, 1200px)"]
 ```
+
+Some themes have a width of their own. Use it when the site runs one of them:
+
+| Theme | Content area width |
+|-------|--------------------|
+| Blocksy | `var(--theme-container-width, calc(100% - 40px))`, with `max-width: var(--theme-normal-container-max-width, 100%)` |
+| Astra | `var(--wp--custom--ast-content-width-size, 1200px)` |
+| Kadence | `var(--global-calc-content-width, 1200px)` |
 
 ---
 

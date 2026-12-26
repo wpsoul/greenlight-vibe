@@ -1,291 +1,195 @@
 ---
 name: greenlight-vibe
-description: Generate or edit design for WordPress Gutenberg blocks using Greenshift/GreenLight plugin. Convert any data to wordpress blocks or convert greenshift blocks back to html + css + js. Use when user asks to create design with Greenshift or Greenlight blocks for wordpress site, convert anything to wordpress blocks or build charts in content. Triggers on keywords: wordpress, gutenberg, greenshift, greenlight, convert to wordpress, convert greenshift blocks to vanilla html, build chart.
+description: Build, edit and publish WordPress pages with GreenShift/GreenLight blocks. Converts HTML, CSS and JS to Gutenberg blocks and blocks back to HTML, saves pages, templates and patterns over REST or WP-CLI, builds query loops, archives and WooCommerce templates with dynamic data, charts, custom placeholders, code snippets, limited client accounts and site memory files. Use when the user asks to design something for WordPress, convert anything to WordPress blocks, edit a page made with GreenShift or GreenLight, or work on a site connected through AI Connect. Triggers on wordpress, gutenberg, greenshift, greenlight, convert to wordpress blocks, convert greenshift blocks to html, query loop, build chart.
 ---
 
-# Greenshift/Greenlight Block Generator and Data Convertor to WordPress blocks
+# GreenShift/GreenLight blocks for WordPress
 
-## Purpose
+Make production-ready Gutenberg blocks with the Element block of GreenShift or GreenLight (`greenshift-blocks/element` in both). You write plain HTML, CSS and JS; a script turns it into block code that can be pasted into the editor or saved to a site.
 
-Create production-ready WordPress Gutenberg blocks using Greenshift/GreenLight Element block system. All output is HTML with JSON parameters in block comments - ready to paste directly into WordPress Gutenberg code editor or send code via mcp, rest api to site.
+## Choose the way
 
-## Workflow to build design and convert it to blocks
+| Situation | Do this |
+| --- | --- |
+| You have the site's own tools (`get_open_editor`, `get_page`, `add_section`) | Follow [ai-connect.md](instructions/ai-connect.md) instead of this workflow. The site converts your HTML itself and shows changes in the open editor. From this file only the HTML rules of Step 1 apply |
+| New design, code for the user to paste | [Build a design](#build-a-design-and-convert-it) |
+| New design, saved to a site by you | The same, then [Save to a site](#save-to-a-site) |
+| Existing page made with GreenShift/GreenLight blocks | [Edit an existing page](#edit-an-existing-page) |
 
-### Step 1: Create Clean HTML, CSS, JS first
+## Build a design and convert it
 
-Always build html first and use there best standards. But keep important rules
+### Step 1: Write clean HTML, CSS and JS
 
-1. Make vanilla HTML + JS + CSS
-2. Do not use React or Typescript. 
-3. Put everything in a single HTML. 
-4. Do not use Tailwind or any other CSS frameworks. 
-5. Use unique class and id names with prefix, minimum 4 letter for prefix
-6. Do not use :root variables, if you need variables, put them in class of parent block.
-7. Do not add styles to body tag, add general styles to class of parent block
-8. Do not add styles to *{…}
-9. Do not generate initial content for design via scripts, it must be added in DOM
-10. If you use headings tags or paragraphs, it's required to add margin top and bottom. If you use lists, it's required to disable left margin and spacing
-11. Do not use js inline parameters like "onclick"
-12. Important!!! All styles add in section `<style data-wp-block-html="css">...</style>`. All scripts add in section `<script data-wp-block-html="js">...</script>`. But if you have `<link>` tags, keep them as they are. 
-13. **Never depend on a script for visibility.** Do not give a block a base/initial `opacity:0`, `visibility:hidden` or `display:none` and rely on JavaScript to reveal it. Custom block scripts (`customJs`) do **not** run in the WordPress block editor, so any block that needs a script to appear will be invisible and uneditable while editing. For entrance/reveal animations (fade-in, slide-in, scroll-triggered, etc.) use **CSS animations** — write `@keyframes` and the `animation` property in the `<style data-wp-block-html="css">` block (for scroll-triggered effects use `animation-timeline: view();` with `animation-range`). CSS animations run in both the editor and the frontend with no script. If a hidden→visible transition genuinely must be driven by JS, set the hidden start state **inside the script at runtime** (e.g. `el.style.opacity='0'` or `gsap.set(el,{opacity:0})` immediately before animating to the visible state), so the block stays visible whenever the script does not run.
-14. If you use custom font size for specific element, add also line height for this element.
+Always start with HTML, and follow these rules:
 
-***Important*** When you have centered content inside full width section, use next code for such sections. They must be most parent blocks on page
+1. Vanilla HTML, CSS and JS in one file. No React, no TypeScript, no Tailwind or other CSS framework.
+2. Styles go in `<style data-wp-block-html="css">...</style>`, scripts in `<script data-wp-block-html="js">...</script>`. Keep `<link>` tags as they are.
+3. Class and id names are unique and share a prefix of at least 4 letters: `acme-hero`, `acme-hero__title`.
+4. No `:root` variables: declare variables on the class of the parent block. No styles on `body` or `html`, put general styles on the class of the parent block. No `* {}` rules, the converter drops them.
+5. All first content is in the HTML. Scripts do not create it. No inline handlers such as `onclick`.
+6. Headings and paragraphs need their own top and bottom margin. Lists need their left margin and padding reset. An element with its own font size also needs a line height.
+7. **Never depend on a script for visibility.** Block scripts do not run in the editor, so a block with `opacity:0`, `visibility:hidden` or `display:none` that waits for JavaScript is invisible while editing. Make entrance and reveal effects with CSS: `@keyframes` with `animation`, and `animation-timeline: view()` with `animation-range` for scroll. If only JavaScript can do it, set the hidden state inside the script right before animating.
+8. Prefer flat CSS. Nested rules, `@container`, `@supports` and `@layer` work, but they land in the custom CSS of a class, where the user can't change them with the controls.
+9. Write media queries as `max-width` and `min-width`, not `width < 600px`, when the code goes to a template or pattern: a `<` in CSS is cut there.
+10. For motion in JS use the Motion library that comes with the plugin, see [scripts.md](instructions/scripts.md). A library from a CDN works only when the user agrees to load it.
+
+**Full width sections with centered content** are the top blocks of the page and use this structure:
 
 ```html
 <section class="wp-section alignfull" data-type="section-component">
     <div class="wp-content-wrap" data-type="content-area-component">
-        Your Centered Content
+        Your centered content
     </div>
 </section>
 ```
 
-Use next styles for sections
-
 ```css
-.wp-section{display:flex;justify-content:center;flex-direction:column;align-items:center;padding-right:var(--wp--spacing--side, min(3vw, 20px));padding-left:var(--wp--spacing--side, min(3vw, 20px));padding-top:var(--wp--spacing--top, 0px);padding-bottom:var(--wp--spacing--bottom, 0px);margin-top:0px;margin-bottom:0px;position:relative;}
+.wp-section{display:flex;justify-content:center;flex-direction:column;align-items:center;padding-right:var(--wp--custom--spacing--side, min(3vw, 20px));padding-left:var(--wp--custom--spacing--side, min(3vw, 20px));padding-top:var(--wp--custom--spacing--top, 0px);padding-bottom:var(--wp--custom--spacing--bottom, 0px);margin-top:0px;margin-bottom:0px;position:relative;}
 .wp-content-wrap{max-width:100%;width:var(--wp--style--global--wide-size, 1200px);}
 ```
 
-You can add background and other styles to each section, you can change padding top and bottom, but always keep alignfull class, --wp--style--global--wide-size variable and --wp--spacing--side variables.
+You can add a background and other styles and change the top and bottom padding. Keep the `alignfull` class, the `--wp--style--global--wide-size` width and the `--wp--custom--spacing--side` padding.
 
-When user asks to add dynamic content, read and follow `instructions/dynamic-placeholders.md`.
+### Step 2: Use the site's variables
 
-When user asks to build query loops, dynamic loops, archives, or other query-driven layouts, read and follow both:
+Where a value matches or comes close to a variable in [variables.md](instructions/variables.md), use the variable with the value as fallback: `var(--wp--preset--spacing--50, 1.5rem)`.
 
-- `instructions/dynamic-loops.md`
-- `instructions/dynamic-placeholders.md`
+### Step 3: Add what the task needs
 
-Important!!! Add dynamic placeholders ONLY if user asked to make dynamic content or query loops
+| The user asks for | Read |
+| --- | --- |
+| Dynamic content: post title, price, custom field | [dynamic-placeholders.md](instructions/dynamic-placeholders.md) |
+| Query loops, archives, related posts, product lists | [dynamic-loops.md](instructions/dynamic-loops.md) and [dynamic-placeholders.md](instructions/dynamic-placeholders.md) |
+| Charts | [charts.md](instructions/charts.md) |
+| Shared variables or fonts in the plugin's settings | [global-settings.md](instructions/global-settings.md) |
 
+Add dynamic placeholders only when the user asked for dynamic content or a query loop.
 
-### Step 2: Convert HTML to Blocks
+These need GreenShift newer than 13.2.5. The site has them when `GET /wp-json/greenshift/v1` lists the route `/greenshift/v1/skill`; GreenLight does not have them:
 
-Save the HTML from Step 1 to a temporary `.html` file, then run the converter script located alongside this skill:
+| The user asks for | Read |
+| --- | --- |
+| A dynamic value that no built-in placeholder covers, or placeholders in a Custom HTML block | [custom-placeholders.md](instructions/custom-placeholders.md) |
+| Site behaviour: PHP hooks, shortcodes, REST routes, site-wide CSS, a small script | [code-snippets.md](instructions/code-snippets.md) |
+| An account that can do only certain things | [user-access.md](instructions/user-access.md) |
+| A prompt names a site memory file | [memory.md](instructions/memory.md) |
 
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/greenlight-vibe/scripts/convert.js" /path/to/input.html -o /path/to/output.txt
-```
+### Step 4: Convert
 
-If `CLAUDE_PLUGIN_ROOT` is not set (standalone/local install), use the path relative to the skill directory:
-
-```bash
-node scripts/convert.js /path/to/input.html -o /path/to/output.txt
-```
-
-The script is zero-dependency (pure JS, no npm install). It accepts a full HTML page or snippet and outputs ready-to-paste Greenshift block code.
-
-**What the script does:**
-- Parses all `<style>` tags and converts CSS into a Style Manager block with `dynamicGClasses` (local classes), `styleAttributes`, hover/focus states, selectors, media queries, and keyframes
-- Parses all `<script>` tags and adds them as `customJs` with `customJsEnabled: true`
-- Converts every HTML element into `greenshift-blocks/element` blocks with correct `type` (`inner`, `text`, `no`), proper nesting, and mapped attributes (`href`, `src`, `alt`, `formAttributes`, `dynamicAttributes`, `icon`, `isVariation`, etc.)
-
-**Usage options:**
-```bash
-node scripts/convert.js input.html                # output to stdout
-node scripts/convert.js input.html -o output.txt  # output to file
-cat input.html | node scripts/convert.js          # pipe from stdin
-```
-
-**Very complex pages:** if the page has more than 10 full-screen sections, or the converted block code of a complex big page does not work correctly, skip per-element conversion and use the fallback described in "Fallback: Export a very complex page as a single HTML block" below.
-
-### Step 3: Fit to inner variable system
-
-Check if we have some values in styles that matches or close to one of our existed variables. If yes, replace value with variable and fallback
-
-**See `instructions/variables.md` for complete list of variables.**
-
-### Step 4: Validate frontend styles and scripts
-
-If you add code as content and save it in wordpress site, read and follow `instructions/validate-styles.md` for CSS rendering and `instructions/validate-scripts.md` if you have custom scripts in blocks.
-
----
-
-## Output Requirements
-
-- Return **only** the generated block code
-- No explanations or surrounding text
-- **No HTML comments** - WordPress strips them; use `metadata:{"name":"..."}` for adding relevant titles to blocks.
-- Ready to paste directly into WordPress Gutenberg code editor
-
-
-## Fallback: Export a very complex page as a single HTML block
-
-Use this mode **instead of** the normal per-element conversion when **either**:
-
-- the page is very complex — more than **10 full-screen sections**, or
-- something is not working after exporting a complex big page as blocks (converter output breaks, blocks fail to validate in Gutenberg, editor becomes slow/unresponsive, layout or scripts break after export).
-
-In this mode do **not** convert every element to a block. Put the whole page into **one** `greenshift-blocks/element` block with `type: "html"`, dividing the code into three parts: HTML → `textContent`, CSS → `styleAttributes.customCSS_Extra`, JS → `customJs`.
-
-### Format
-
-```html
-<!-- wp:greenshift-blocks/element {"id":"gsbp-0465cc0","textContent":"\u003cdiv\u003e...Custom HTML\u003c/div\u003e","type":"html","localId":"gsbp-0465cc0","align":"full","styleAttributes":{"customCSS_Extra":".css{color:red}"},"customJs":"console.log();","customJsEnabled":true} -->
-<div class="gsbp-0465cc0 alignfull"><div>...Custom HTML</div></div>
-<!-- /wp:greenshift-blocks/element -->
-```
-
-### Rules
-
-1. Generate one unique block id like `gsbp-0465cc0` and use the same value for `id`, `localId` and the wrapper class.
-2. **`textContent`** — the full page body HTML (everything except `<style>` and `<script>` tags), JSON-escaped for the block comment the same way Gutenberg does: backslash → `\\`, `"` → `\u0022`, `<` → `\u003c`, `>` → `\u003e`, `&` → `\u0026`, `--` → `\u002d\u002d`, newline → `\n`. Never leave raw `<`, `>`, `"` or `--` inside the JSON of the block comment — they can break block parsing.
-3. The saved markup between the block comments must be the wrapper `<div class="gsbp-XXXXXXX alignfull">` containing the **same HTML, unescaped**.
-4. **CSS** — all page CSS as one string of **regular raw CSS** in `styleAttributes.customCSS_Extra` (JSON-escaped the same way; no conversion to structured styleAttributes rules). Keep `"align":"full"` and the `alignfull` wrapper class; keep the `wp-section` / `wp-content-wrap` structure from Step 1 inside the HTML for centered content.
-5. **JS** — all page JS as a single string in `customJs`, with `"customJsEnabled": true`.
-6. All Step 1 rules still apply (unique class prefixes, no `:root` variables, no body styles, no visibility that depends on JS, etc.).
-
-### Frontend rendering in this mode
-
-- `textContent` is served as the saved raw HTML — nothing extra is needed for the markup.
-- `customCSS_Extra` is **not** a structured styleAttributes rule — it is regular **raw CSS**, output as-is with no processing. Write it exactly as you would write a stylesheet (full selectors, media queries, keyframes all allowed). The only transformation is the optional `{CURRENT}` placeholder, which is replaced with the block's own selector. If the user pastes the code into the Gutenberg code editor manually and saves, the editor generates the frontend page CSS itself. For agentic export to pages/posts, include this raw CSS in the `_gspb_post_css` meta string; for patterns, template parts and templates add `"CSSRender":"1"` to the block.
-- On the frontend `customJs` is **not** executed from the attribute — it is loaded from the `gspb_block_js` site option keyed by the block `id`. Saving the page in the Gutenberg editor with GreenShift active stores it there automatically. For **agentic export** (REST/WP-CLI, where the editor never opens) do one of the following:
-
-  - save the script to the option via the plugin endpoint (requires an admin-level application password):
-
-    ```bash
-    curl -sf -u "LOGIN:APP_PASSWORD" -H "Content-Type: application/json" \
-        -d '{"js":[{"gsbp-0465cc0":"console.log();"}]}' \
-        "https://example.com/wp-json/greenshift/v1/update-custom-js"
-    ```
-
-  - or follow Step 3 of the agentic export workflow: move the script into a `wp:html` block at the end of the content and remove `customJs`/`customJsEnabled` from the element block.
-
-
-## Workflow to edit existing design of page that is made with greenshift-blocks
-
-If user asked for minimal changes, like color change, try to edit blocks code directly and save updated code
-
-If user asked to make bigger changes, you need to make next steps.
-
-### Step 1: Prepare code
-
-Take raw content of page and check if it has greenshift-blocks/element blocks
-
-### Step 2: Convert Block code back to HTML
-
-Save the blocks code to a temporary `.html` file, then run the deconverter script located alongside this skill:
+Save the HTML to a temporary `.html` file and run the converter from the folder of this skill (`${CLAUDE_PLUGIN_ROOT}/skills/greenlight-vibe` when it is installed as a Claude Code plugin). It is plain Node.js without dependencies. If you read this skill from a web address, download the script from its link below first.
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/greenlight-vibe/scripts/deconvert.js" /path/to/input.html -o /path/to/output.txt
+node scripts/convert.js page.html -o blocks.txt                       # code to paste into the editor
+node scripts/convert.js page.html --export page -o page.json          # page or post, for REST or WP-CLI
+node scripts/convert.js page.html --export template -o template.json  # pattern, template or template part
 ```
 
-If `CLAUDE_PLUGIN_ROOT` is not set (standalone/local install), use the path relative to the skill directory:
+The script is [scripts/convert.js](scripts/convert.js). What it does:
+
+- All CSS goes into one Style Manager block: a local class for every class name, with controls (`styleAttributes`) for what the editor has controls for, hover, focus and other states as selectors, media queries and the rest as custom CSS. Keyframes, fonts and rules without a class go to `customCss`.
+- All inline JS becomes `customJs` of that block. Script files (`<script src>`) and data (`application/ld+json`) stay as tags in a Custom HTML block at the end.
+- Every element becomes an Element block with a unique `id` and `localId`. Text with inline formatting (`<strong>`, `<a>`, `<span>`) stays one text block.
+- What the Element block can't hold, such as `<colgroup>`, `<noscript>` or a `<select>` with groups, becomes a Custom HTML block.
+
+**Read its messages on stderr.** Each `Note:` names something it left out or changed. Fix the HTML and convert again, or tell the user.
+
+Do not write block code by hand when the converter can make it. If you have to, read [core-structure.md](instructions/core-structure.md) and [attributes.md](instructions/attributes.md) first.
+
+### Step 5: Hand over
+
+When the user pastes the code, return **only** the block code, without explanations and without HTML comments of your own. For names in the list of blocks use `metadata:{"name":"..."}`. The editor makes the page's CSS and stores scripts itself when the user saves.
+
+## Very complex pages: one block
+
+Use `--single` instead of a block for every element when the page has more than 10 full-screen sections, or when the normal result does not work in the editor (invalid blocks, a slow editor, a broken layout):
 
 ```bash
-node scripts/deconvert.js /path/to/input.html -o /path/to/output.txt
+node scripts/convert.js page.html --single -o blocks.txt
+node scripts/convert.js page.html --single --export page -o page.json
 ```
 
-### Step 3: Edit the converted code and convert it back to blocks
+The whole page becomes one Element block with `type: "html"`: the HTML in `textContent`, the CSS as it is in `styleAttributes.customCSS_Extra`, the JS in `customJs`. All rules of Step 1 still apply. Tell the user that such a page is edited as code, not with the controls.
 
-Make the requested changes in the HTML/CSS/JS produced by the deconverter. After editing, run the normal HTML-to-block conversion workflow again and validate the final Greenshift block code.
+## Edit an existing page
 
-### Step 4: Replace the full original block content
+For a small change (a text, a color, a link) edit the block code directly and keep everything else. A text is stored twice, in `textContent` and in the markup, and both have to match. A style is stored twice too, in `styleAttributes` and in `css`.
 
-Return the full updated Greenshift block code and use it as a complete replacement for the original block content. Do not return only a diff or partial fragment. Keep unchanged blocks and attributes as they were unless they must change to support the requested update.
+For a bigger change:
 
-## Agentic Export to WordPress Site with Greenshift/GreenLight Blocks
+1. Take the raw content of the page (`content.raw` with `?context=edit`) and check that it has `greenshift-blocks/element` blocks.
+2. Turn it into HTML with [scripts/deconvert.js](scripts/deconvert.js):
 
-If user asked you to export html code to wordpress site, use next steps:
+   ```bash
+   node scripts/deconvert.js blocks.txt -o page.html
+   ```
 
-### Step 1: Confirm connection to WordPress site
+3. Change the HTML, CSS and JS.
+4. Convert it again and replace the **whole** original content, not a part of it.
 
-Before converting HTML to blocks or writing anything to a WordPress site, you **must** confirm a working connection to the target site. Do **not** proceed (no conversion, no publishing) until **one** of the following is true:
+Going through HTML loses settings that HTML can't show, such as animations and visibility conditions made in the editor. If the page has them, edit the block code directly, or tell the user before you replace it.
 
-1.  **REST API with application password** — the user has provided all of:
-    
-    -   the **site URL** (e.g. `https://example.com`),
-    -   a **WordPress login (username)**, and
-    -   an **application password** (Users → Profile → Application Passwords),
-    
-    _and_ you have verified the connection works. Test it, for example:
-    
-    ```bash
-    curl -sf -u "LOGIN:APP_PASSWORD" "https://example.com/wp-json/wp/v2/users/me"
-    ```
-    
-    A `200` response with the expected user means the connection is good. A `401`/`403` means the credentials are wrong — ask the user to re-check.
-    
-2.  **WP-CLI** — you can reach the site through WP-CLI instead. Verify with, for example:
-    
-    ```bash
-    wp option get siteurl   # (add --path / --ssh / --url as needed for the target site)
-    ```
-    
+## Save to a site
 
-If neither path is available, **ask the user** for the missing site URL, login, and application password (or WP-CLI access) and **stop**. Never generate blocks or push content to a site whose connection has not been confirmed.
+### Step 1: Confirm the connection
 
-### Step 2: Convert HTML to Greenshift blocks
+Do not convert or publish before one of these works:
 
-Use the normal HTML-to-block conversion workflow to generate the Greenshift block code from the provided HTML design as described in the previous sections.
+- **REST API with an application password.** You need the site URL, the login and an application password (Users → Profile → Application Passwords). Test it:
 
-### Step 3: Move custom scripts into a `wp:html` block
+  ```bash
+  curl -sf -u "LOGIN:APP_PASSWORD" "https://example.com/wp-json/wp/v2/users/me?context=edit"
+  ```
 
-The converter puts every `<script>` it finds into the **Style Manager block** as `customJs` with `customJsEnabled: true`. But on the frontend the renderer does **not** execute the inline `customJs` value — it loads the script from the `gspb_block_js` site option, keyed by the block's `id`. The converter does not assign an `id`, so an exported script **will not run** unless you also save it to that option *and* add a matching `id` to the block.
+  `401` or `403` means wrong credentials: ask the user to check them. The account has to be an administrator or editor with the right to save unfiltered HTML, otherwise WordPress removes scripts and SVG.
+- **WP-CLI.** Test it with `wp option get siteurl` (add `--path`, `--ssh` or `--url` as needed).
 
-For agentic export, do **not** rely on the site option. Instead move each script out of the block and into a `wp:html` block — WordPress outputs `wp:html` as raw HTML, so the `<script>` executes directly with no option write and no `id` required. This is what the GreenLight export feature does.
+If neither is there, ask the user for access and stop. Do not write credentials into files of the project.
 
-If the converted blocks contain any `customJsEnabled: true` (the Style Manager block, and any element block that carries its own script), do this for each one:
+### Step 2: Export
 
-1. Take the `customJs` value and **unescape** it back into real JavaScript (the block attribute is JSON-escaped — turn `\n` into newlines, `\"` into `"`, `\\` into `\`).
-2. Replace every `{{PLUGIN_URL}}` placeholder with the real plugin URL `/wp-content/plugins/greenshift-animation-and-page-builder-blocks`. Raw `wp:html` output is **not** processed by PHP, so the placeholder is not resolved there (unlike option-stored scripts).
-3. Append a `wp:html` block at the **end** of the page content:
-
-```html
-<!-- wp:html -->
-<script data-wp-block-html="js">
-/* your script here */
-</script>
-<!-- /wp:html -->
+```bash
+node scripts/convert.js page.html --export page -o page.json
 ```
 
-   If the script uses `import` statements, add `type="module"`:
+`--export` does what the editor does on save: it puts the page's CSS into the `_gspb_post_css` meta field and moves scripts into a Custom HTML block, where they run without the editor. For patterns, templates and template parts use `--export template`: the blocks print their CSS themselves (`"CSSRender":"1"`), because these have no page CSS.
 
-```html
-<!-- wp:html -->
-<script type="module" data-wp-block-html="js">
-import gsap from '/wp-content/plugins/greenshift-animation-and-page-builder-blocks/libs/motion/gsap.js';
-/* ... */
-</script>
-<!-- /wp:html -->
+If the plugin is in another folder (GreenLight: `gl-page-builder`) and the scripts use `{{PLUGIN_URL}}`, add `--plugin-url /wp-content/plugins/gl-page-builder`.
+
+Details, and what to do with block code that did not come from the converter: [validate-styles.md](instructions/validate-styles.md) and [validate-scripts.md](instructions/validate-scripts.md).
+
+### Step 3: Save
+
+The JSON file is the body of the request. Create a draft first and give the user its link; publish when they agree.
+
+```bash
+# New page. The file has the content and the CSS; title and status go into the URL
+curl -sf -u "LOGIN:APP_PASSWORD" -H "Content-Type: application/json" -d @page.json \
+    "https://example.com/wp-json/wp/v2/pages?title=About%20us&status=draft"
+
+# Existing page
+curl -sf -u "LOGIN:APP_PASSWORD" -H "Content-Type: application/json" -d @page.json \
+    "https://example.com/wp-json/wp/v2/pages/123"
 ```
 
-4. **Remove** `customJs` and `customJsEnabled` from the original block, so the script is not left dangling on a block that can't run it.
+| What | Route |
+| --- | --- |
+| Post, custom post type | `/wp/v2/posts`, `/wp/v2/{rest_base}` |
+| Pattern | `/wp/v2/blocks` |
+| Template, template part | `/wp/v2/templates/{theme}//{slug}`, `/wp/v2/template-parts/{theme}//{slug}` |
 
-See `instructions/validate-scripts.md` for the full reference, including the WP-CLI / REST option-save alternatives — only use those if you specifically need the script to remain editable in the GreenShift editor.
+With WP-CLI:
 
-### Step 4: Prepare CSS for frontend rendering
+```bash
+node -p 'require("./page.json").content' | wp post create --post_type=page --post_title="About us" --post_status=draft --porcelain -
+node -p 'require("./page.json").meta._gspb_post_css' | wp post meta update 123 _gspb_post_css
+```
 
-If you export to pages or post types, prepare all CSS styles of page as single CSS string. You will use it in custom post meta `_gspb_post_css`. If you export to pattern, template part or template, add `"CSSRender": "1"` to every block that has a `styleAttributes` attribute or a `dynamicGClasses` attribute. This tells the PHP renderer to output the CSS inline on the frontend. Read `instructions/validate-styles.md` for details on how to use CSSRender. Do not use CSSRender for blocks that will be saved in pages or posts — it's only needed for patterns, template parts, templates, theme's content hooks. For pages and posts (including custom post types), common CSS must be added as a single string in the `_gspb_post_css` meta field instead.
+Do not send the CSS to `greenshift/v1/css_settings`: up to GreenShift 13.2.5 and GreenLight 3.4.0 that route damages it (`content:"\2192"` becomes `2192`). `POST /wp/v2/pages/{id}/meta` does not exist.
 
-### Step 5 (optional): Sync CSS variables and fonts to GreenShift settings
+If the page has its own hero with a heading, check whether the theme has a page template without a title and set it (`"template"` in the request).
 
-If code has root variables or Google Fonts, you can sync them to GreenShift settings. See `instructions/global-settings.md`. This step is optional but can help make the design more editable in the GreenShift editor after export.
+### Step 4: Check
 
-### Step 6: Publish the block content and CSS (optional)
+Open the page and look at it at 375 px and at full width: styles are there, scripts run, nothing overflows. Open it in the editor too if you can: no block may ask for recovery. Report what you saved, with the link.
 
-Create or update the page/post/template with the generated Greenshift block code as its `content` (REST: `POST /wp-json/wp/v2/{pages|posts}`, or WP-CLI `wp post create` / `wp post update`).
-
-If you have a CSS string from Step 4, save it in the `_gspb_post_css` meta field of the same page/post using **one** of these:
-
-- **Plugin-native endpoint (preferred):**
-
-    ```bash
-    curl -sf -u "LOGIN:APP_PASSWORD" -H "Content-Type: application/json" \
-        -d '{"id": 123, "css": "<css string>"}' \
-        "https://example.com/wp-json/greenshift/v1/css_settings"
-    ```
-
-- **Core REST** — embed `meta` in the post payload (the meta is registered with `show_in_rest`, so this works on create or update):
-
-    ```bash
-    curl -sf -u "LOGIN:APP_PASSWORD" -H "Content-Type: application/json" \
-        -d '{"meta":{"_gspb_post_css":"<css string>"}}' \
-        "https://example.com/wp-json/wp/v2/pages/123"
-    ```
-
-- **WP-CLI:** `wp post meta update {id} _gspb_post_css "{css_string}"`
-
-Do **not** use `POST /wp-json/wp/v2/{pages|posts}/{id}/meta` — that route does not exist in WordPress core.
-
-If you export to specific page and you export full page content which has also hero section and heading, check if theme has Page without title template. If yes, use it for exported page.
+Google Fonts and variables can go into the plugin's settings, so that the user can change them there: [global-settings.md](instructions/global-settings.md).

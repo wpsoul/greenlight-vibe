@@ -97,11 +97,25 @@ Use for form elements. The `type` attribute must be inside `formAttributes`, not
 | `name` | Form field name |
 | `placeholder` | Placeholder text |
 | `required` | Boolean |
+| `value` | Field value. On a `label`, its text |
+| `for` | Target field id of a `label` |
+| `options` | Options of a `select`: `[{"value":"1","label":"One"}]` |
 
 ### Form Attributes Rules
 
 - Use the `formAttributes` object for HTML form element attributes.
 - Crucially, place the `type` attribute (e.g., `"button"`, `"submit"`) inside this object, not directly in the main JSON parameters.
+- Attributes that are not in the table, such as `pattern`, `min`, `autocomplete` or `aria-label`, go to `dynamicAttributes`.
+- A `label` without inner blocks takes its text from `formAttributes.value`, not `textContent`, because `save()` renders it from there.
+- A `select` takes its options from `formAttributes.options` and has `"type":"no"`. `save()` renders no inner blocks here, so `option` blocks disappear on the next save. The same goes for a `textarea`: it has `"type":"no"` and no inner content.
+
+### Select Example
+
+```html
+<!-- wp:greenshift-blocks/element {"id":"gsbp-5e1ec70","localId":"gsbp-5e1ec70","tag":"select","type":"no","formAttributes":{"name":"size","options":[{"value":"s","label":"Small"},{"value":"l","label":"Large"}]}} -->
+<select name="size"><option value="s">Small</option><option value="l">Large</option></select>
+<!-- /wp:greenshift-blocks/element -->
+```
 
 ### Button Example
 
@@ -146,9 +160,9 @@ For custom HTML attributes not covered by specific parameters.
 
 ```html
 <!-- wp:greenshift-blocks/element {"tag":"nav","type":"inner","dynamicAttributes":[{"name":"data-type","value":"section-component"},{"name":"aria-label","value":"Main navigation"}]} -->
-<nav data-type="section-component" aria-label="Main navigation">
-  <!-- content -->
-</nav>
+<nav data-type="section-component" aria-label="Main navigation"><!-- wp:greenshift-blocks/element {"textContent":"Home","tag":"a","href":"/"} -->
+<a href="/">Home</a>
+<!-- /wp:greenshift-blocks/element --></nav>
 <!-- /wp:greenshift-blocks/element -->
 ```
 
@@ -169,6 +183,9 @@ Used with `tag: "svg"` for SVG icons.
 | `>`       | `\u003e`        |
 | `"`       | `\u0022`        |
 
+- Always write a `viewBox`. An SVG without one gets `0 0 100 100` from the block and is drawn at the wrong scale.
+- An empty SVG, `<foreignObject>` and scripts inside an SVG are not kept by the block. Use a Custom HTML block for them.
+
 **WRONG:**
 ```json
 "icon":{"icon":{"svg":"<svg viewBox=\"0 0 24 24\"><path d=\"M8 12l2 2\"/></svg>"},...}
@@ -186,7 +203,7 @@ Used with `tag: "svg"` for SVG icons.
   "tag": "svg",
   "icon": {
     "icon": {
-      "svg": "<svg>...</svg>",
+      "svg": "\u003csvg viewBox=\u00220 0 24 24\u0022\u003e...\u003c/svg\u003e",
       "image": ""
     },
     "fill": "currentColor",
@@ -199,7 +216,7 @@ Used with `tag: "svg"` for SVG icons.
 ### Icon Example
 
 ```html
-<!-- wp:greenshift-blocks/element {"tag":"svg","icon":{"icon":{"svg":"<svg viewBox=\"0 0 24 24\"><path d=\"M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5\"/></svg>","image":""},"fill":"currentColor","fillhover":"#ff0000","type":"svg"},"className":"gsbp-icon01"} -->
+<!-- wp:greenshift-blocks/element {"tag":"svg","icon":{"icon":{"svg":"\u003csvg viewBox=\u00220 0 24 24\u0022\u003e\u003cpath d=\u0022M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5\u0022/\u003e\u003c/svg\u003e","image":""},"fill":"currentColor","fillhover":"#ff0000","type":"svg"},"className":"gsbp-icon01"} -->
 <svg viewBox="0 0 24 24" class="gsbp-icon01"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
 <!-- /wp:greenshift-blocks/element -->
 ```

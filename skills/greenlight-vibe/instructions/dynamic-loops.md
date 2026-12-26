@@ -2,7 +2,7 @@
 
 You can create loops with all available parameters of the WordPress `WP_Query` class.
 
-When preparing HTML for dynamic loops, use `data-gl-query-arguments` on the loop wrapper.For inner repeated items, use placeholders from `dynamic-placeholders.md` and add them with `data-gl-dynamic-*` attributes.
+When preparing HTML for dynamic loops, use `data-gl-query-arguments` on the loop wrapper. For inner repeated items, use placeholders from [dynamic-placeholders.md](dynamic-placeholders.md) and add them with `data-gl-dynamic-*` attributes.
 
 ## Syntax of Dynamic Loops
 

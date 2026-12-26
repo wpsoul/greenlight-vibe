@@ -1,6 +1,6 @@
 # GreenLight Vibe - Claude Code Plugin
 
-Convert HTML to WordPress Gutenberg blocks using the Greenshift/GreenLight system. Build designs, convert any format to blocks, add charts, tables, and dynamic content.
+Build, edit and publish WordPress pages with GreenShift/GreenLight blocks. Convert HTML to Gutenberg blocks and back, save pages and templates to a site, add charts, query loops and dynamic content.
 
 ## Installation
 
@@ -51,18 +51,18 @@ The `greenlight-vibe` skill activates automatically when you use keywords like:
 
 ### Workflow
 
-1. **Build HTML** -- Claude creates clean vanilla HTML + CSS + JS following Greenshift conventions
-2. **Convert** -- The zero-dependency `scripts/convert.js` transforms HTML into block code (parses CSS into local classes with `styleAttributes`, extracts JS, maps all HTML attributes)
-3. **Deconvert when editing** -- The zero-dependency `scripts/deconvert.js` turns Greenshift block code back into HTML/CSS/JS for larger edits
-4. **Validate** -- Claude checks output against block syntax rules
-5. **Variable fitting** -- Replaces hardcoded values with WordPress CSS variables
+1. **Build HTML** -- Claude writes clean vanilla HTML, CSS and JS and uses the site's CSS variables
+2. **Convert** -- `scripts/convert.js` turns it into block code
+3. **Save** -- paste the code into the editor, or let Claude save a page, template or pattern over the REST API or WP-CLI
+4. **Edit later** -- `scripts/deconvert.js` turns the blocks back into HTML, CSS and JS
 
 ## File Structure
 
 ```
 greenlight-vibe/
 ├── .claude-plugin/
-│   └── plugin.json                  # Plugin manifest
+│   ├── plugin.json                  # Plugin manifest
+│   └── marketplace.json             # Lets you add this repo as a marketplace
 ├── commands/
 │   ├── convert.md                   # /greenlight-vibe:convert
 │   └── deconvert.md                 # /greenlight-vibe:deconvert
@@ -73,39 +73,51 @@ greenlight-vibe/
 │       │   ├── convert.js           # HTML-to-blocks converter (zero-dependency)
 │       │   └── deconvert.js         # Blocks-to-HTML converter (zero-dependency)
 │       └── instructions/
-│           ├── core-structure.md    # Block format, JSON parameters
-│           ├── attributes.md        # HTML attributes, links, images, icons
-│           ├── variables.md         # CSS variables (fonts, spacing, shadows)
-│           ├── scripts.md           # Custom JavaScript
-│           ├── charts.md            # ApexCharts integration
-│           ├── dynamic-content.md   # Dynamic placeholders
-│           └── dynamic-loops.md     # Query loop syntax
+│           ├── core-structure.md        # Block format, JSON parameters
+│           ├── attributes.md            # Links, images, forms, icons, other attributes
+│           ├── variables.md             # CSS variables (fonts, spacing, shadows)
+│           ├── scripts.md               # Custom JavaScript, the Motion library
+│           ├── charts.md                # ApexCharts integration
+│           ├── dynamic-loops.md         # Query loops
+│           ├── dynamic-placeholders.md  # Dynamic values
+│           ├── global-settings.md       # Variables and fonts in the plugin's settings
+│           ├── validate-styles.md       # CSS of pages saved without the editor
+│           ├── validate-scripts.md      # Scripts of pages saved without the editor
+│           ├── ai-connect.md            # Working over the site's own connection (MCP) *
+│           ├── code-snippets.md         # PHP, CSS and JS snippets *
+│           ├── custom-placeholders.md   # Your own dynamic values *
+│           ├── memory.md                # Site memory file *
+│           └── user-access.md           # Accounts with limited rights *
 └── README.md
 ```
 
+\* Needs GreenShift newer than 13.2.5.
+
 ## Converter Scripts
 
-The `scripts/convert.js` is a standalone, zero-dependency Node.js script that converts full HTML pages or snippets into Greenshift block code:
+Both scripts are plain Node.js without dependencies.
 
 ```bash
-node scripts/convert.js input.html                # stdout
-node scripts/convert.js input.html -o output.txt  # file
-cat input.html | node scripts/convert.js          # stdin
+node scripts/convert.js input.html                # block code to stdout
+node scripts/convert.js input.html -o output.txt  # to a file
+cat input.html | node scripts/convert.js          # from stdin
+
+# For saving to a site without the editor: JSON with the content, the page's CSS and working scripts
+node scripts/convert.js input.html --export page -o page.json
+node scripts/convert.js input.html --export template -o template.json
+
+# A very complex page as one block
+node scripts/convert.js input.html --single -o output.txt
+
+# Blocks back to HTML, CSS and JS
+node scripts/deconvert.js input.txt -o output.html
 ```
 
-The `scripts/deconvert.js` reverses the process and converts Greenshift block code back into HTML/CSS/JS:
-
-```bash
-node scripts/deconvert.js input.txt                # stdout
-node scripts/deconvert.js input.txt -o output.html # file
-cat input.txt | node scripts/deconvert.js          # stdin
-```
-
-**Features:**
-- Custom HTML parser (no npm packages required)
-- CSS parsed into `dynamicGClasses` with `styleAttributes`, hover/focus states, sub-selectors, media queries, keyframes
-- JS extracted into `customJs` / `customJsEnabled`
-- Full element mapping: links, images, SVGs, videos, forms, tables, section/content-area variations
+**What the converter keeps:**
+- CSS as local classes with editor controls (`dynamicGClasses`, `styleAttributes`), states, media queries, `@container`, `@supports`, nested rules, keyframes, in an order that gives the same look
+- JS in `customJs`, several scripts and modules together, script files as tags
+- Links, images, SVG, video, audio, forms, tables and all other attributes, inline formatting inside text
+- Anything it has to leave out is named on stderr
 
 ## Author
 

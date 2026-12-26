@@ -1,0 +1,14 @@
+{
+  "name": "wpsoul-greenlight-vibe",
+  "owner": {
+    "name": "WPsoul",
+    "url": "https://x.com/mr_igor_sanz"
+  },
+  "plugins": [
+    {
+      "name": "greenlight-vibe",
+      "source": "./",
+      "description": "Build, edit and publish WordPress pages with GreenShift/GreenLight blocks. Convert HTML to Gutenberg blocks and back, save pages and templates to a site, add charts, query loops and dynamic content."
+    }
+  ]
+}

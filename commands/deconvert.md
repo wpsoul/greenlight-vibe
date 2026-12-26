@@ -1,5 +1,6 @@
 ---
 description: Convert Greenshift blocks to HTML
+argument-hint: <file.txt>
 ---
 
 # Deconvert Greenshift Blocks to HTML
